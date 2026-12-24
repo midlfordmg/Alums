@@ -1,0 +1,106 @@
+body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #111318;
+    color: #e5e7eb;
+    font-family: Arial, sans-serif;
+}
+
+button {
+    padding: 10px 50px;
+    background: #6554c0;
+    color: #ffffff;
+
+    border: none;
+    border-radius: 8px;
+
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+
+    transition:
+        backgroung 200ms ease,
+        transform 200ms ease,
+        box-shadow 200ms ease;
+}
+button:hover {
+    background: #7867d5;
+    box-shadow: 0 3px 12px #6554c055;
+}
+button:active {
+    transform: scale(0.97);
+}
+button:focus-visible {
+    outline: 2px solid #a78bfa;
+    outline-offset: 3px;
+}
+
+input {
+    border: 1px solid #414151;
+    border-radius: 8px;
+    padding: 11px 14px;
+    width: 100%;
+    box-sizing: border-box;
+    background: #22222d;
+    color: #e5e5ef;
+    outline: none;
+    transition:
+        border-color 200ms ease,
+        box-shadow 200ms ease;
+}
+
+input::placeholder {
+    color: #88889a
+}
+
+input:hover {
+    border-color: #66667a;
+}
+
+input:focus {
+    border-color: #7867d5;
+    box-shadow: 0 0 0 3px #7867d525;
+}
+
+input:invalid {
+    border-color: #a84d59;
+}
+
+#inputContainer {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 15px;
+}
+
+#buttonContainer {
+    display: flex;
+    justify-content: center;
+    column-gap: 40px;
+}
+
+#loginContainer {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: min(420px, 92%);
+    padding: 32px;
+    background: #1b1e25;
+    border: 1px solid #303541;
+    border-radius: 12px;
+    text-align: center;
+}
+
+#errorBox {
+    padding: 15px;
+    display:none;
+    border: 1px solid #303541;
+    border-radius: 8px;
+    background: #22222d;
+}
+#error {
+    font-family: Arial, sans-serif;
+}

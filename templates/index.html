@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Alums</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div id="topbar">
+    <div id="userPanel" class="dropdown">
+        <a id="profileLink" href="/">
+            <img id="userAvatar" src="{{ myself.avatar }}">
+            <span id="username">{{ myself.display_name }}</span>
+        </a>
+        <div class="dropdown-content">
+            <a id="settings" class="dropdown-button" onclick="settings()">Settings</a>
+            <a id="logout-button" class="dropdown-button" onclick="logout()">Logout</a>
+        </div>
+    </div>
+</div>
+
+<div id="content">
+    <div id="header">
+        <h1 id="main-header">Channels</h1>
+        <h1 id="add-channel" onclick="add_channel()">+</h1>
+    </div>
+    <div id="channels">
+        тут пока пусто.
+    </div>
+</div>
+
+<div id="overlay" class="overlay">
+    <div class="modal">
+        <h2>Settings</h2>
+        <div id="form">
+            <p>Bot API</p>
+            <input id="bot-api" type="text" placeholder="Telegram Bot API">
+            <p>Display name</p>
+            <input id="display-name" type="text" placeholder="Display name">
+            <p>Timezone</p>
+            <select id="time-zone">
+                <option value="Etc/GMT+12">GMT-12</option>
+                <option value="US/Samoa">GMT-11 – Samoa</option>
+                <option value="US/Hawaii">GMT-10 – Hawaii</option>
+                <option value="US/Aleutian">GMT-9 – Aleutian</option>
+                <option value="US/Alaska">GMT-8 – Alaska</option>
+                <option value="US/Pacific">GMT-7 – US Pacific</option>
+                <option value="US/Mountain">GMT-6 – US Mountain</option>
+                <option value="US/Central">GMT-5 – US Central</option>
+                <option value="US/Michigan">GMT-4 – US Michigan</option>
+                <option value="Canada/Atlantic">GMT-3 – Canada Atlantic</option>
+                <option value="Brazil/DeNoronha">GMT-2 – De Noronha</option>
+                <option value="America/Godthab">GMT-1</option>
+                <option value="GMT">GMT-0 – Grinch</option>
+                <option value="Europe/London">GMT+1 – London</option>
+                <option value="Europe/Berlin">GMT+2 – Berlin</option>
+                <option value="Europe/Moscow">GMT+3 – Moscow</option>
+                <option value="Europe/Astrakhan">GMT+4 – Astrakhan</option>
+                <option value="Asia/Almaty">GMT+5 – Almaty</option>
+                <option value="Asia/Omsk">GMT+6 – Omsk</option>
+                <option value="Asia/Novosibirsk">GMT+7 – Novosibirsk</option>
+                <option value="Asia/Irkutsk">GMT+8 – Irkutsk</option>
+                <option value="Asia/Yakutsk">GMT+9 – Yakutsk</option>
+                <option value="Asia/Vladivostok">GMT+10 – Vladivostok</option>
+                <option value="Australia/Sydney">GMT+11 – Sydney</option>
+                <option value="Asia/Kamchatka">GMT+12 – Kamchatka</option>
+            </select>
+        </div>
+        <button id="save-button" onclick="saveSettings()">Save</button>
+    </div>
+</div>
+<div id="error-box">
+    <p id="error-text">Error</p>
+</div>
+<script src="{{ url_for('static', filename='app.js') }}">
+</script>
+</body>
+</html>

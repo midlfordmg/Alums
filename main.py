@@ -12,12 +12,12 @@ def init_db():
         c.execute('''
         CREATE TABLE IF NOT EXISTS users (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            username TEXT NOT NULL,
+            username TEXT NOT NULL UNIQUE,
             password TEXT NOT NULL,
             display_name TEXT NOT NULL,
-            avatar_url TEXT DEFAULT "/static/avatars/default.png",
+            avatar TEXT DEFAULT "/static/avatars/default.png",
             bot_api TEXT,
-            timestamp TEXT DEFAULT "Europe/Moscow"
+            timezone TEXT DEFAULT "Europe/Moscow"
             )
         ''')
         c.execute('''
@@ -27,7 +27,7 @@ def init_db():
             channel_id INTEGER NOT NULL,
             channel_link TEXT,
             channel_name TEXT,
-            channel_avatar_url TEXT
+            channel_avatar TEXT
             )
         ''')
         c.execute('''
@@ -53,7 +53,29 @@ def init_db():
         ''')
 init_db()
 
-#autorization block
+@app.context_processor
+def myself_data():
+    user = session.get('user_id')
+    if not user:
+        return {}
+
+    with sqlite3.connect('database.db') as conn:
+        c = conn.cursor()
+        c.execute("""
+            SELECT username, display_name, avatar
+            from users
+            WHERE id = ?
+            """, (user,))
+        username, display_name, avatar = c.fetchone()
+        return {
+            "myself": {
+                "username": username,
+                "display_name": display_name,
+                "avatar": avatar
+            }
+        }
+
+#authorization block
 @app.route('/register', methods=['POST'])
 def register():
     data = request.json
@@ -62,7 +84,7 @@ def register():
     display_name = data.get('display_name')
 
     if not username or not password or not display_name:
-        return jsonify({"status": "error", "message": "all parameters is required"}), 400
+        return jsonify({"status": "error", "message": "Missing one of parameters"}), 400
 
     hashed = bcrypt.hashpw(password.encode(), bcrypt.gensalt())
 
@@ -77,7 +99,7 @@ def register():
 
         return jsonify({"status": "success register", "id": user_id}), 200
     except sqlite3.IntegrityError:
-        return jsonify({"status": "error", "message": "user already exists"}), 400
+        return jsonify({"status": "error", "message": "User with this username already exists"}), 400
 
 @app.route('/login', methods=['POST'])
 def login():
@@ -85,7 +107,7 @@ def login():
     username = data.get('username')
     password = data.get('password')
     if not username or not password:
-        return jsonify({"status": "error", "message": "all parameters is required"}), 400
+        return jsonify({"status": "error", "message": "Missing login or password"}), 400
 
     with sqlite3.connect('database.db') as conn:
         c = conn.cursor()
@@ -96,7 +118,7 @@ def login():
         ''', (username,))
         row = c.fetchone()
     if not row:
-        return jsonify({"status": "error", "message": "user does not exist"}), 404
+        return jsonify({"status": "error", "message": "User with this username doesn't exist"}), 404
 
     user_id, hashed = row
     if bcrypt.checkpw(password.encode(), hashed):
@@ -105,7 +127,13 @@ def login():
     else:
         return jsonify({"status": "error", "message": "Invalid password"}), 401
 
+@app.route('/logout', methods=['POST'])
+def logout():
+    session.pop('user_id')
+    return jsonify({"status": "success"}), 200
 
+
+#render templates block
 @app.route('/')
 def index():
     if not session.get('user_id'):
@@ -125,5 +153,44 @@ def register_page():
         return redirect('/')
     return render_template("register.html")
 
+@app.route('/get_settings', methods=['GET'])
+def get_settings():
+    user_id = session.get('user_id')
+    if not user_id:
+        return jsonify({"error": "Unauthorized"}), 401
+    with sqlite3.connect('database.db') as conn:
+        c = conn.cursor()
+        c.execute('''
+        SELECT display_name, bot_api, timezone
+        FROM users
+        WHERE id = ?
+        ''', (user_id,))
+    display_name, bot_api, timezone = c.fetchone()
+    return jsonify({
+        "display_name": display_name,
+        "bot_api": bot_api,
+        "timezone": timezone
+    })
+
+@app.route('/save_settings', methods=['POST'])
+def save_settings():
+    data = request.json
+    user_id = session.get('user_id')
+    bot_api = data.get('botAPI')
+    display_name = data.get('displayName')
+    timezone = data.get('timezone')
+    if not display_name or not timezone:
+        return jsonify({"error": "Missing parameters", "message": "Display name missing"}), 400
+    if not bot_api:
+        bot_api = ""
+    with sqlite3.connect('database.db') as conn:
+        c = conn.cursor()
+        c.execute('''
+        UPDATE users
+        SET display_name = ?, bot_api = ?, timezone = ?
+        WHERE id = ?
+        ''', (display_name, bot_api, timezone, user_id))
+    return jsonify({"status": "success", "message": "Success!"}), 200
+
 if __name__ == '__main__':
-    Flask.run(app, host='0.0.0.0', port=5000, allow_unsafe_werkzeug=True)
+    Flask.run(app, host='0.0.0.0', debug=True)

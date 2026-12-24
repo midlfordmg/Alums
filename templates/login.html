@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Login</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='login_style.css') }}">
+</head>
+<body>
+<main id="loginContainer">
+    <h2 id="loginHeader">Login</h2>
+    <div id="inputContainer">
+        <input id="username" placeholder="Username">
+        <input id="password" type="password" placeholder="Password">
+    </div>
+    <div id="errorBox">
+        <a id="error"></a>
+    </div>
+    <div id="buttonContainer">
+        <button onclick="login()">Login</button>
+        <button onclick="register()">Register</button>
+    </div>
+</main>
+<script>
+
+    document.getElementById("password").addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+            login();
+        }
+    });
+
+    const errorBox = document.getElementById("errorBox");
+    const errorText = document.getElementById("error");
+
+    async function login() {
+        const username = document.getElementById("username").value;
+        const password = document.getElementById("password").value;
+
+        const res = await fetch("/login", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            credentials: "include",
+            body: JSON.stringify({ username, password }),
+        });
+
+        const data = await res.json();
+        console.log(data);
+        if (res.ok) {
+            errorBox.style.display = "none";
+            window.location.href = "/";
+            return;
+        }
+        errorBox.style.display = "block";
+        errorText.textContent = data.message;
+    }
+
+    async function register() {
+        errorBox.style.display = "none";
+        location.href = "/register_page";
+    }
+</script>
+
+</body>
+</html>

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Register</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='login_style.css') }}">
+</head>
+<body>
+<main id="loginContainer">
+    <h2 id="loginHeader">Register</h2>
+    <div id="inputContainer">
+        <input id="username" placeholder="Username">
+        <input id="displayName" placeholder="Display name">
+        <input id="password" type="password" placeholder="Password">
+    </div>
+    <div id="errorBox">
+        <a id="error"></a>
+    </div>
+    <div id="buttonContainer">
+        <button onclick="back()">Back</button>
+        <button onclick="register()">Register</button>
+    </div>
+</main>
+<script>
+
+
+    const errorBox = document.getElementById("errorBox");
+    const errorText = document.getElementById("error");
+
+    async function register() {
+        const username = document.getElementById("username").value;
+        const display_name = document.getElementById("displayName").value;
+        const password = document.getElementById("password").value;
+
+        const res = await fetch("/register", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            credentials: "include",
+            body: JSON.stringify({ username, display_name, password }),
+        });
+
+        const data = await res.json();
+        console.log(data);
+        if (res.ok) {
+            errorBox.style.display = "none";
+            await fetch("/login", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                credentials: "include",
+                body: JSON.stringify({ username, password }),
+            })
+            location.href = "/";
+            return;
+        }
+        errorBox.style.display = "block";
+        errorText.textContent = data.message;
+    }
+
+    async function back() {
+        errorBox.style.display = "none";
+        location.href = "/login_page";
+    }
+</script>
+
+</body>
+</html>
