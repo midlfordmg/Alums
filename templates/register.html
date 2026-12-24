@@ -1,24 +1,25 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title>Register</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='login_style.css') }}">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Alums — регистрация</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
-<body>
+<body class="auth">
 <main id="loginContainer">
-    <h2 id="loginHeader">Register</h2>
+    <h2 id="loginHeader">Регистрация</h2>
     <div id="inputContainer">
-        <input id="username" placeholder="Username">
-        <input id="displayName" placeholder="Display name">
-        <input id="password" type="password" placeholder="Password">
+        <input id="username" placeholder="Логин" autocomplete="username">
+        <input id="displayName" placeholder="Отображаемое имя">
+        <input id="password" type="password" placeholder="Пароль" autocomplete="new-password">
     </div>
     <div id="errorBox">
         <a id="error"></a>
     </div>
     <div id="buttonContainer">
-        <button onclick="back()">Back</button>
-        <button onclick="register()">Register</button>
+        <button class="secondary" onclick="back()">Назад</button>
+        <button onclick="register()">Создать аккаунт</button>
     </div>
 </main>
 <script>
@@ -26,6 +27,10 @@
 
     const errorBox = document.getElementById("errorBox");
     const errorText = document.getElementById("error");
+
+    document.getElementById("password").addEventListener("keydown", (event) => {
+        if (event.key === "Enter") register();
+    });
 
     async function register() {
         const username = document.getElementById("username").value;

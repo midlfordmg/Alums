@@ -1,78 +1,97 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ru">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Alums</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-<div id="topbar">
-    <div id="userPanel" class="dropdown">
-        <a id="profileLink" href="/">
-            <img id="userAvatar" src="{{ myself.avatar }}">
-            <span id="username">{{ myself.display_name }}</span>
-        </a>
-        <div class="dropdown-content">
-            <a id="settings" class="dropdown-button" onclick="settings()">Settings</a>
-            <a id="logout-button" class="dropdown-button" onclick="logout()">Logout</a>
+<header id="topbar">
+    <div class="topbar-inner">
+        <span class="logo">Alums</span>
+        <time id="clock"></time>
+        <div class="dropdown">
+            <button id="profileButton" class="ghost">
+                <img id="userAvatar" src="{{ myself.avatar }}" alt="">
+                <span id="username">{{ myself.display_name }}</span>
+            </button>
+            <div class="dropdown-content">
+                <button class="ghost" id="settingsButton">Настройки</button>
+                <button class="ghost" id="logoutButton">Выйти</button>
+            </div>
         </div>
     </div>
-</div>
+</header>
 
-<div id="content">
-    <div id="header">
-        <h1 id="main-header">Channels</h1>
-        <h1 id="add-channel" onclick="add_channel()">+</h1>
+<main id="content">
+    <div class="section-head">
+        <h1>Каналы</h1>
+        <button id="addChannelButton" class="icon" aria-label="Добавить канал">+</button>
     </div>
-    <div id="channels">
-        тут пока пусто.
-    </div>
-</div>
+    <div id="channels"></div>
+</main>
 
-<div id="overlay" class="overlay">
-    <div class="modal">
-        <h2>Settings</h2>
-        <div id="form">
-            <p>Bot API</p>
-            <input id="bot-api" type="text" placeholder="Telegram Bot API">
-            <p>Display name</p>
-            <input id="display-name" type="text" placeholder="Display name">
-            <p>Timezone</p>
-            <select id="time-zone">
-                <option value="Etc/GMT+12">GMT-12</option>
-                <option value="US/Samoa">GMT-11 – Samoa</option>
-                <option value="US/Hawaii">GMT-10 – Hawaii</option>
-                <option value="US/Aleutian">GMT-9 – Aleutian</option>
-                <option value="US/Alaska">GMT-8 – Alaska</option>
-                <option value="US/Pacific">GMT-7 – US Pacific</option>
-                <option value="US/Mountain">GMT-6 – US Mountain</option>
-                <option value="US/Central">GMT-5 – US Central</option>
-                <option value="US/Michigan">GMT-4 – US Michigan</option>
-                <option value="Canada/Atlantic">GMT-3 – Canada Atlantic</option>
-                <option value="Brazil/DeNoronha">GMT-2 – De Noronha</option>
-                <option value="America/Godthab">GMT-1</option>
-                <option value="GMT">GMT-0 – Grinch</option>
-                <option value="Europe/London">GMT+1 – London</option>
-                <option value="Europe/Berlin">GMT+2 – Berlin</option>
-                <option value="Europe/Moscow">GMT+3 – Moscow</option>
-                <option value="Europe/Astrakhan">GMT+4 – Astrakhan</option>
-                <option value="Asia/Almaty">GMT+5 – Almaty</option>
-                <option value="Asia/Omsk">GMT+6 – Omsk</option>
-                <option value="Asia/Novosibirsk">GMT+7 – Novosibirsk</option>
-                <option value="Asia/Irkutsk">GMT+8 – Irkutsk</option>
-                <option value="Asia/Yakutsk">GMT+9 – Yakutsk</option>
-                <option value="Asia/Vladivostok">GMT+10 – Vladivostok</option>
-                <option value="Australia/Sydney">GMT+11 – Sydney</option>
-                <option value="Asia/Kamchatka">GMT+12 – Kamchatka</option>
-            </select>
+<dialog id="settingsDialog" class="modal">
+    <form id="settingsForm">
+        <h2>Настройки</h2>
+        <label>API-токен бота <input id="bot-api" type="password" autocomplete="off"></label>
+        <label>Отображаемое имя <input id="display-name" required></label>
+        <label>Часовой пояс <select id="time-zone"></select></label>
+        <div class="actions">
+            <button type="button" class="secondary" data-close>Отмена</button>
+            <button>Сохранить</button>
         </div>
-        <button id="save-button" onclick="saveSettings()">Save</button>
+    </form>
+</dialog>
+
+<dialog id="channelDialog" class="modal">
+    <form id="channelForm">
+        <h2>Новый канал</h2>
+        <label>Ссылка на канал <input id="channelLink" placeholder="https://t.me/my_channel" required></label>
+        <label>ID канала <input id="channelId" placeholder="-1001234567890" pattern="-?[0-9]+" required></label>
+        <p class="hint">Бот должен быть администратором канала.</p>
+        <div class="actions">
+            <button type="button" class="secondary" data-close>Отмена</button>
+            <button>Добавить</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="editor" class="modal wide">
+    <div class="editor-head">
+        <button id="backButton" class="ghost">← Назад</button>
+        <h2 id="editorTitle"></h2>
+        <button id="deleteButton" class="ghost danger">Удалить пост</button>
     </div>
-</div>
-<div id="error-box">
-    <p id="error-text">Error</p>
-</div>
-<script src="{{ url_for('static', filename='app.js') }}">
-</script>
+
+    <div class="link-row">
+        <input id="linkInput" type="url" placeholder="Ссылка на Danbooru, Pixiv или X">
+        <button id="parseButton">Создать пост</button>
+    </div>
+
+    <div class="post-preview">
+        <div id="photos"></div>
+        <input id="fileInput" type="file" accept="image/*" multiple hidden>
+        <textarea id="postText" rows="8" placeholder="Описание поста"></textarea>
+        <div id="counter" class="hint"></div>
+    </div>
+
+    <div class="editor-foot">
+        <div class="when">
+            <label>Дата <input id="dateInput" type="date"></label>
+            <div id="editorHours" class="hours compact"></div>
+        </div>
+        <div class="actions">
+            <button id="cancelButton" class="secondary">Отменить</button>
+            <button id="scheduleButton">Отложить</button>
+        </div>
+    </div>
+</dialog>
+
+<div id="toast" role="status" popover="manual"></div>
+
+<script src="{{ url_for('static', filename='api.js') }}"></script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
 </html>
