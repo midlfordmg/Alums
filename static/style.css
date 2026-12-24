@@ -159,6 +159,7 @@ button.tile:hover { border-color: var(--accent-hover); background: #3b4150; }
 button.tile.past { opacity: .35; }
 button.tile.today { border-color: var(--accent-hover); }
 button.tile.selected { border: 3px solid #a78bfa; }
+button.tile.failed { border: 2px solid var(--danger); }
 button.tile.filled { background: var(--accent); }
 .tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .badge { position: absolute; right: 3px; bottom: 3px; min-width: 18px; padding: 2px 5px; border-radius: 9px; background: var(--accent); font-size: 11px; }
@@ -183,6 +184,7 @@ button.tile.filled { background: var(--accent); }
 .hint.over { color: var(--danger); }
 
 /* ---------- редактор ---------- */
+.post-error { margin: 0 0 12px; padding: 10px; border: 1px solid var(--danger); border-radius: 8px; color: var(--danger); }
 .editor-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
 .editor-head h2 { flex: 1; text-align: center; }
 .link-row { display: flex; gap: 8px; margin-bottom: 14px; }

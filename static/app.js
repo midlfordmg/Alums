@@ -52,9 +52,11 @@ function tick() {
 
 // ---------- каналы ----------
 const views = new Map(); // id канала -> {open, year, month, day}
+let openChannels = [];
 
 async function renderChannels() {
     const channels = await api.getChannels();
+    openChannels = channels;
     const list = $("channels");
     list.replaceChildren();
     if (!channels.length) list.append(el("p", {className: "empty"}, "Пока пусто. Добавьте первый канал кнопкой «+»."));
@@ -114,7 +116,11 @@ async function renderCalendar(channel, body) {
     }
 
     const counts = {};
-    for (const post of posts) counts[post.day] = (counts[post.day] || 0) + 1;
+    const failed = new Set();
+    for (const post of posts) {
+        counts[post.day] = (counts[post.day] || 0) + 1;
+        if (post.error) failed.add(post.day);
+    }
 
     const grid = el("div", {className: "days"});
     for (const name of WEEKDAYS) grid.append(el("span", {className: "weekday"}, name));
@@ -123,9 +129,9 @@ async function renderCalendar(channel, body) {
 
     const today = now();
     for (let d = 1; d <= daysIn(year, month); d++) {
-        const past = isPastDay(year, month, d);
+        const past = isPastDay(year, month, d) && !failed.has(d);
         const isToday = dayKey(year, month, d) === dayKey(today.year, today.month, today.day);
-        const tile = el("button", {className: "tile" + (past ? " past" : "") + (isToday ? " today" : "")},
+        const tile = el("button", {className: "tile" + (past ? " past" : "") + (isToday ? " today" : "") + (failed.has(d) ? " failed" : "")},
             el("span", {}, String(d)));
         if (counts[d]) tile.append(el("span", {className: "badge"}, String(counts[d])));
         tile.onclick = guard(async () => {
@@ -142,8 +148,8 @@ function fillHours(grid, posts, year, month, day, onPick, selected) {
     grid.replaceChildren();
     for (let hour = 0; hour < 24; hour++) {
         const post = posts.find(p => p.day === day && p.hour === hour);
-        const past = isPastHour(year, month, day, hour);
-        const tile = el("button", {type: "button", className: "tile" + (past ? " past" : "") + (hour === selected ? " selected" : "")});
+        const past = isPastHour(year, month, day, hour) && !post?.error;
+        const tile = el("button", {type: "button", className: "tile" + (past ? " past" : "") + (hour === selected ? " selected" : "") + (post?.error ? " failed" : "")});
         if (post && post.photos[0]) tile.append(el("img", {src: post.photos[0], alt: ""}));
         else if (post) tile.classList.add("filled");
         tile.append(el("span", {className: "hour-label"}, `${pad(hour)}:00`));
@@ -168,6 +174,8 @@ async function openEditor(channel, slot, post) {
     renderPhotos();
     updateCounter();
     await renderEditorHours();
+    $("postError").textContent = post?.error ? `Не опубликован. ${post.error}. Выберите новое время или удалите пост.` : "";
+    $("postError").hidden = !post?.error;
     $("editor").showModal();
 }
 
@@ -211,7 +219,7 @@ const parse = guard(async () => {
     $("parseButton").disabled = true;
     $("parseButton").textContent = "Загрузка…";
     try {
-        const result = await api.parseLink(url);
+        const result = await api.parseLink(url, current.channel.id);
         if (current !== draft) return; // редактор уже закрыли или открыли другой пост
         current.photos = result.photos.slice(0, MAX_PHOTOS);
         $("postText").value = result.text;
@@ -328,6 +336,12 @@ guard(async () => {
     try { await loadSettings(); } finally {
         tick();
         setInterval(tick, 10000);
+        setInterval(guard(async () => {
+            if (document.hidden || document.querySelector("dialog[open]")) return;
+            for (const channel of openChannels) {
+                if (views.get(channel.id).open) await renderCalendar(channel, channel.body);
+            }
+        }), 60000);
         await renderChannels();
     }
 })();
