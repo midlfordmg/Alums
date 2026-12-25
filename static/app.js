@@ -275,8 +275,15 @@ const parse = guard(async () => {
     await busy($("parseButton"), async () => {
         const result = await api.parseLink(url, current.channel.id);
         if (current !== draft) return; // редактор уже закрыли или открыли другой пост
-        current.photos = result.photos.slice(0, MAX_PHOTOS);
-        $("postText").value = result.text;
+        const text = $("postText").value;
+        // та же работа второй раз: картинки не дублируем, добавляем только новые теги
+        const repeated = hasLink(text, result.link);
+        const room = MAX_PHOTOS - current.photos.length;
+        if (!repeated) current.photos.push(...result.photos.slice(0, room));
+        $("postText").value = mergeCaption(text, result);
+        if ($("linkInput").value.trim() === url) $("linkInput").value = "";
+        if (repeated) toast("Эта ссылка уже добавлена: фото не продублированы");
+        else if (result.photos.length > room) toast(`В посте может быть не больше ${MAX_PHOTOS} фото, лишние не добавлены`);
         renderPhotos();
         updateCounter();
     });

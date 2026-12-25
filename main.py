@@ -174,8 +174,13 @@ def save_settings():
         return error("Неизвестный часовой пояс")
 
     with connect() as conn:
-        conn.execute('UPDATE users SET display_name = ?, bot_api = ?, timezone = ? WHERE id = ?',
-                     (display_name, bot_api, timezone, user_id))
+        # Один токен нельзя сохранить на двух аккаунтах; проверка и запись одной командой
+        saved = conn.execute('''
+            UPDATE users SET display_name = ?, bot_api = ?, timezone = ?
+            WHERE id = ? AND (? = '' OR NOT EXISTS (SELECT 1 FROM users WHERE bot_api = ? AND id != ?))''',
+            (display_name, bot_api, timezone, user_id, bot_api, bot_api, user_id)).rowcount
+        if not saved:
+            return error("Этот токен бота уже используется в другом аккаунте", 409)
         # Посты остаются на тех же часах, но уже по новому поясу
         posts = conn.execute('''
             SELECT p.id, p.year, p.month, p.day, p.hour FROM posts p

@@ -10,7 +10,7 @@
 | `POST /api/channels/<id>/posts` | `{year, month, day, hour, text, photos}` | пост |
 | `PUT /api/posts/<id>` | то же | пост |
 | `DELETE /api/posts/<id>` | — | `{}` |
-| `POST /api/parse` | `{url, channel}` | `{text, photos}` |
+| `POST /api/parse` | `{url, channel}` | `{text, photos, characters, franchises, credit, link}` |
 | `POST /api/upload` | multipart, поле `file` | `{url}` |
 
 `photos` — только адреса вида `/static/uploads/<имя>.jpg`, которые вернули `parse` или `upload`.

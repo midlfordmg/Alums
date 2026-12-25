@@ -68,9 +68,13 @@ def hashtag(tag, channel_username):
     return f'#{name}@{channel_username}' if channel_username else f'#{name}'
 
 
-def credits(artist, site, source_url):
-    first = f'by {artist} | from {site}' if artist else f'from {site}'
-    return f'{first}\n\n{source_url}'
+def result(artist, site, link, photos, characters=(), franchises=()):
+    """Части подписи отдаются и по отдельности: редактору они нужны, чтобы не плодить повторы."""
+    return {'characters': list(dict.fromkeys(filter(None, characters))),
+            'franchises': list(dict.fromkeys(filter(None, franchises))),
+            'credit': f'by {artist} | from {site}' if artist else f'from {site}',
+            'link': link,
+            'photos': photos}
 
 
 def parse_danbooru(url, channel_username):
@@ -102,10 +106,7 @@ def parse_danbooru(url, channel_username):
     elif host.removeprefix('www.') in ('x.com', 'twitter.com'):
         site, link = 'X', source
 
-    blocks = ['\n'.join(dict.fromkeys(filter(None, characters))),
-              ' '.join(dict.fromkeys(filter(None, franchises))),
-              credits(artist, site, link)]
-    return '\n\n'.join(filter(None, blocks)), [download(image_url)]
+    return result(artist, site, link, [download(image_url)], characters, franchises)
 
 
 def parse_pixiv(url, channel_username):
@@ -122,8 +123,8 @@ def parse_pixiv(url, channel_username):
     urls = [(page.get('urls') or {}).get('regular') for page in pages[:MAX_PHOTOS]]
     if not urls or not all(urls):
         raise ParseError('Pixiv не отдаёт картинки без входа в аккаунт')
-    text = credits(info.get('userName'), 'Pixiv', f'https://www.pixiv.net/en/artworks/{match[1]}')
-    return text, [download(u, referer) for u in urls]
+    return result(info.get('userName'), 'Pixiv', f'https://www.pixiv.net/en/artworks/{match[1]}',
+                  [download(u, referer) for u in urls])
 
 
 def parse_x(url, channel_username):
@@ -137,7 +138,7 @@ def parse_x(url, channel_username):
         raise ParseError('X не отдал картинки этого поста')
     author = html.unescape((tweet.get('user') or {}).get('screen_name', ''))
     link = f'https://x.com/{author or "i"}/status/{match[1]}'
-    return credits(author, 'X', link), [download(u + '?name=orig') for u in urls[:MAX_PHOTOS]]
+    return result(author, 'X', link, [download(u + '?name=orig') for u in urls[:MAX_PHOTOS]])
 
 
 SITES = {'danbooru.donmai.us': parse_danbooru, 'pixiv.net': parse_pixiv,
@@ -150,7 +151,8 @@ def parse(link, channel_username=None):
     if url.scheme not in ('http', 'https') or not parser:
         raise ParseError('Поддерживаются только Danbooru, Pixiv и X')
     try:
-        text, photos = parser(url, channel_username)
+        post = parser(url, channel_username)
     except (KeyError, TypeError, AttributeError):
         raise ParseError('Сайт вернул данные в незнакомом формате') from None
-    return {'text': text, 'photos': photos}
+    blocks = ['\n'.join(post['characters']), ' '.join(post['franchises']), post['credit'], post['link']]
+    return {**post, 'text': '\n\n'.join(filter(None, blocks))}
