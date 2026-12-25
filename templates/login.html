@@ -17,10 +17,11 @@
         <a id="error"></a>
     </div>
     <div id="buttonContainer">
-        <button onclick="login()">Войти</button>
+        <button id="submitButton" onclick="login()">Войти</button>
         <button class="secondary" onclick="register()">Регистрация</button>
     </div>
 </main>
+<script src="{{ url_for('static', filename='api.js') }}"></script>
 <script>
 
     document.getElementById("password").addEventListener("keydown", (event) => {
@@ -32,7 +33,9 @@
     const errorBox = document.getElementById("errorBox");
     const errorText = document.getElementById("error");
 
-    async function login() {
+    const login = () => busy(document.getElementById("submitButton"), send);
+
+    async function send() {
         const username = document.getElementById("username").value;
         const password = document.getElementById("password").value;
 
@@ -48,7 +51,7 @@
         if (res.ok) {
             errorBox.style.display = "none";
             window.location.href = "/";
-            return;
+            await new Promise(() => {}); // индикатор крутится до перехода
         }
         errorBox.style.display = "block";
         errorText.textContent = data.message;

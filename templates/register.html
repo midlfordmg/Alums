@@ -19,9 +19,10 @@
     </div>
     <div id="buttonContainer">
         <button class="secondary" onclick="back()">Назад</button>
-        <button onclick="register()">Создать аккаунт</button>
+        <button id="submitButton" onclick="register()">Создать аккаунт</button>
     </div>
 </main>
+<script src="{{ url_for('static', filename='api.js') }}"></script>
 <script>
 
 
@@ -32,7 +33,9 @@
         if (event.key === "Enter") register();
     });
 
-    async function register() {
+    const register = () => busy(document.getElementById("submitButton"), send);
+
+    async function send() {
         const username = document.getElementById("username").value;
         const display_name = document.getElementById("displayName").value;
         const password = document.getElementById("password").value;
@@ -55,6 +58,7 @@
                 body: JSON.stringify({ username, password }),
             })
             location.href = "/";
+            await new Promise(() => {}); // индикатор крутится до перехода
             return;
         }
         errorBox.style.display = "block";

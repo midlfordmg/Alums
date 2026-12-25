@@ -78,8 +78,7 @@ async function renderChannels() {
         head.onclick = guard(async () => {
             view.open = !view.open;
             card.classList.toggle("open", view.open);
-            body.hidden = !view.open;
-            if (view.open) await renderCalendar(channel, body);
+            await toggleBody(channel, body, view);
         });
         list.append(card);
         channel.body = body;
@@ -87,31 +86,87 @@ async function renderChannels() {
     }
 }
 
-async function renderCalendar(channel, body) {
+// ---------- анимации ----------
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+function animate(node, frames, duration = 180) {
+    if (reducedMotion.matches || !node.isConnected) return Promise.resolve();
+    return node.animate(frames, {duration, easing: "ease"}).finished.catch(() => {});
+}
+
+// [как уходит старое содержимое, откуда появляется новое]
+const TRANSITIONS = {
+    next: ["translateX(-32px)", "translateX(32px)"],
+    prev: ["translateX(32px)", "translateX(-32px)"],
+    in: ["scale(1.15)", "scale(0.8)"],   // приближение из центра
+    out: ["scale(0.8)", "scale(1.15)"],  // отдаление
+};
+const shown = {opacity: 1, transform: "none"};
+const hiddenAt = (transform) => ({opacity: 0, transform});
+
+async function toggleBody(channel, body, view) {
+    const collapsed = {height: "0px", paddingTop: "0px", paddingBottom: "0px", opacity: 0};
+    const full = () => {
+        const style = getComputedStyle(body);
+        return {height: `${body.offsetHeight}px`, paddingTop: style.paddingTop, paddingBottom: style.paddingBottom, opacity: 1};
+    };
+    if (view.open) {
+        await renderCalendar(channel, body);
+        if (!view.open) return; // успели закрыть, пока грузилось
+        body.getAnimations().forEach(a => a.cancel());
+        body.hidden = false;
+        await animate(body, [collapsed, full()], 250);
+    } else if (!body.hidden) {
+        await animate(body, [full(), collapsed], 220);
+        if (!view.open) body.hidden = true;
+    }
+}
+
+async function renderCalendar(channel, body, transition) {
     const view = views.get(channel.id);
     const {year, month, day} = view;
+    const seq = view.seq = (view.seq || 0) + 1;
     const posts = await api.getPosts(channel.id, year, month);
-    if (view.year !== year || view.month !== month || view.day !== day) return; // уже переключили дальше
+    if (view.seq !== seq) return; // уже переключили дальше
+
+    const old = body.querySelector(".calendar");
+    const oldHeight = old?.offsetHeight;
+    if (transition && old) {
+        await animate(old, [shown, hiddenAt(TRANSITIONS[transition][0])], 130);
+        if (view.seq !== seq) return;
+    }
+    const content = el("div", {className: "calendar"});
+    const show = () => {
+        body.replaceChildren(content);
+        if (!transition || !old) return;
+        animate(content, [hiddenAt(TRANSITIONS[transition][1]), shown], 220);
+        // высота меняется плавно: у месяца и часов она разная
+        animate(body, [
+            {height: `${body.offsetHeight - content.offsetHeight + oldHeight}px`},
+            {height: `${body.offsetHeight}px`},
+        ], 220);
+    };
 
     const step = (delta) => guard(async () => {
         const date = new Date(view.year, view.month - 1 + (view.day ? 0 : delta), view.day ? view.day + delta : 1);
         view.year = date.getFullYear();
         view.month = date.getMonth() + 1;
         if (view.day) view.day = date.getDate();
-        await renderCalendar(channel, body);
+        await renderCalendar(channel, body, delta > 0 ? "next" : "prev");
     });
     const title = day ? `${day} ${MONTHS_OF[month - 1]} ${year}` : `${MONTHS[month - 1]} ${year}`;
     const nav = el("div", {className: "nav"},
         el("button", {className: "icon", onclick: step(-1), ariaLabel: "Назад"}, "‹"),
         el("h3", {}, title),
         el("button", {className: "icon", onclick: step(1), ariaLabel: "Вперёд"}, "›"));
-    body.replaceChildren(nav);
+    content.append(nav);
 
     if (day) {
-        body.append(el("button", {className: "ghost", onclick: guard(async () => { view.day = null; await renderCalendar(channel, body); })}, "← К месяцу"));
+        content.append(el("button", {className: "ghost", onclick: guard(async () => { view.day = null; await renderCalendar(channel, body, "out"); })}, "← К месяцу"));
         const grid = el("div", {className: "hours"});
         fillHours(grid, posts, year, month, day, (hour, post) => openEditor(channel, {year, month, day, hour}, post));
-        body.append(grid);
+        content.append(grid);
+        show();
         return;
     }
 
@@ -137,11 +192,12 @@ async function renderCalendar(channel, body) {
         tile.onclick = guard(async () => {
             if (past) return toast("Невозможно выбрать прошедший день");
             view.day = d;
-            await renderCalendar(channel, body);
+            await renderCalendar(channel, body, "in");
         });
         grid.append(tile);
     }
-    body.append(grid);
+    content.append(grid);
+    show();
 }
 
 function fillHours(grid, posts, year, month, day, onPick, selected) {
@@ -214,21 +270,16 @@ function updateCounter() {
 
 const parse = guard(async () => {
     const url = $("linkInput").value.trim();
-    if (!url || $("parseButton").disabled) return;
+    if (!url) return;
     const current = draft;
-    $("parseButton").disabled = true;
-    $("parseButton").textContent = "Загрузка…";
-    try {
+    await busy($("parseButton"), async () => {
         const result = await api.parseLink(url, current.channel.id);
         if (current !== draft) return; // редактор уже закрыли или открыли другой пост
         current.photos = result.photos.slice(0, MAX_PHOTOS);
         $("postText").value = result.text;
         renderPhotos();
         updateCounter();
-    } finally {
-        $("parseButton").disabled = false;
-        $("parseButton").textContent = "Создать пост";
-    }
+    });
 });
 
 const schedule = guard(async () => {
@@ -240,15 +291,12 @@ const schedule = guard(async () => {
     if (isPastHour(d.year, d.month, d.day, d.hour)) return toast("Невозможно выбрать прошедший час");
     if (monthPosts.some(p => p.day === d.day && p.hour === d.hour && p.id !== d.id)) return toast("На этот час уже есть пост");
 
-    $("scheduleButton").disabled = true;
-    try {
+    await busy($("scheduleButton"), async () => {
         await api.savePost(d.channel.id, {id: d.id, year: d.year, month: d.month, day: d.day, hour: d.hour, text, photos: d.photos});
-    } finally {
-        $("scheduleButton").disabled = false;
-    }
-    $("editor").close();
-    await renderCalendar(d.channel, d.channel.body);
-    toast(`Отложено на ${d.day} ${MONTHS_OF[d.month - 1]}, ${pad(d.hour)}:00`);
+        $("editor").close();
+        await renderCalendar(d.channel, d.channel.body);
+        toast(`Отложено на ${d.day} ${MONTHS_OF[d.month - 1]}, ${pad(d.hour)}:00`);
+    });
 });
 
 // ---------- настройки ----------
@@ -275,13 +323,15 @@ const openSettings = guard(async () => {
 const saveSettings = guard(async (event) => {
     event.preventDefault();
     const displayName = $("display-name").value;
-    await request("POST", "/save_settings", {botAPI: $("bot-api").value, displayName, timezone: $("time-zone").value});
-    timezone = $("time-zone").value;
-    $("username").textContent = displayName;
-    $("settingsDialog").close();
-    tick();
-    await renderChannels();
-    toast("Настройки сохранены");
+    await busy(event.submitter, async () => {
+        await request("POST", "/save_settings", {botAPI: $("bot-api").value, displayName, timezone: $("time-zone").value});
+        timezone = $("time-zone").value;
+        $("username").textContent = displayName;
+        $("settingsDialog").close();
+        tick();
+        await renderChannels();
+        toast("Настройки сохранены");
+    });
 });
 
 // ---------- обработчики ----------
@@ -293,9 +343,12 @@ $("logoutButton").onclick = guard(async () => { await request("POST", "/logout")
 $("addChannelButton").onclick = () => { $("channelForm").reset(); $("channelDialog").showModal(); };
 $("channelForm").onsubmit = guard(async (event) => {
     event.preventDefault();
-    await api.addChannel($("channelLink").value.trim(), $("channelId").value.trim());
-    $("channelDialog").close();
-    await renderChannels();
+    await busy($("addChannelSubmit"), async () => {
+        await api.addChannel($("channelLink").value.trim(), $("channelId").value.trim());
+        $("channelDialog").close();
+        await renderChannels();
+        toast("Канал добавлен");
+    });
 });
 
 document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.closest("dialog").close());
@@ -309,9 +362,11 @@ $("scheduleButton").onclick = schedule;
 $("deleteButton").onclick = guard(async () => {
     if (!confirm("Удалить отложенный пост?")) return;
     const {id, channel} = draft;
-    await api.deletePost(id);
-    $("editor").close();
-    await renderCalendar(channel, channel.body);
+    await busy($("deleteButton"), async () => {
+        await api.deletePost(id);
+        $("editor").close();
+        await renderCalendar(channel, channel.body);
+    });
 });
 $("fileInput").onchange = guard(async (e) => {
     const current = draft;

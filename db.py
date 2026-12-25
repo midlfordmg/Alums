@@ -59,3 +59,20 @@ def init_db():
             UNIQUE (destination_id, year, month, day, hour)
             )
         ''')
+        remove_duplicate_channels(conn)
+
+
+def remove_duplicate_channels(conn):
+    """Убирает повторы канала, переносит их посты в тот, что был добавлен первым."""
+    duplicates = conn.execute('''
+    SELECT c.id, first.id AS first_id
+    FROM channels c
+    JOIN (SELECT MIN(id) AS id, owner_id, channel_id FROM channels GROUP BY owner_id, channel_id) first
+      ON first.owner_id = c.owner_id AND first.channel_id = c.channel_id
+    WHERE c.id != first.id''').fetchall()
+    for row in duplicates:
+        conn.execute('UPDATE OR IGNORE posts SET destination_id = ? WHERE destination_id = ?',
+                     (row['first_id'], row['id']))
+        # если на тот же час есть посты в обоих, дубль остаётся, чтобы ничего не потерять
+        conn.execute('''DELETE FROM channels WHERE id = ?
+                        AND NOT EXISTS (SELECT 1 FROM posts WHERE destination_id = ?)''', (row['id'], row['id']))

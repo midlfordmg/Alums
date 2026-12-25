@@ -226,10 +226,17 @@ def add_channel():
         name, avatar = telegram_api.channel_info(token, int(chat_id))
     except telegram_api.TelegramError as e:
         return error(str(e))
+    # Пока шёл запрос к Telegram, канал мог добавиться другим запросом,
+    # поэтому проверка и вставка выполняются одной командой
     with connect() as conn:
-        new_id = conn.execute('''
+        cursor = conn.execute('''
             INSERT INTO channels (owner_id, channel_id, channel_link, channel_name, channel_avatar)
-            VALUES (?, ?, ?, ?, ?)''', (session['user_id'], int(chat_id), link, name, avatar)).lastrowid
+            SELECT ?, ?, ?, ?, ?
+            WHERE NOT EXISTS (SELECT 1 FROM channels WHERE owner_id = ? AND channel_id = ?)''',
+            (session['user_id'], int(chat_id), link, name, avatar, session['user_id'], int(chat_id)))
+        if not cursor.rowcount:
+            return error("Этот канал уже добавлен")
+        new_id = cursor.lastrowid
     return jsonify(channel_json(own_channel(new_id)))
 
 

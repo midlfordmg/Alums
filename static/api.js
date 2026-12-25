@@ -26,3 +26,16 @@ const api = {
         return (await request("POST", "/api/upload", form)).url;
     },
 };
+
+// Пока идёт запрос, кнопка крутит индикатор и не реагирует на повторные нажатия
+async function busy(button, action) {
+    if (button.classList.contains("loading")) return;
+    button.classList.add("loading");
+    button.disabled = true;
+    try {
+        return await action();
+    } finally {
+        button.classList.remove("loading");
+        button.disabled = false;
+    }
+}
