@@ -33,6 +33,7 @@ app.secret_key = load_secret_key()
 app.config.update(
     SESSION_COOKIE_SAMESITE='Lax',  # чужие сайты не смогут отправлять запросы от имени пользователя
     MAX_CONTENT_LENGTH=25 * 1024 * 1024,
+    SESSION_COOKIE_SECURE=os.environ.get('COOKIE_SECURE') == '1',  # на сервере с HTTPS
 )
 init_db()
 
@@ -77,6 +78,8 @@ def json_body():
 #authorization block
 @app.route('/register', methods=['POST'])
 def register():
+    if os.environ.get('ALLOW_REGISTRATION') == '0':
+        return error("Регистрация закрыта", 403)
     data = json_body()
     username = data.get('username')
     password = data.get('password')
@@ -388,4 +391,9 @@ if __name__ == '__main__':
     debug = os.environ.get('FLASK_DEBUG') == '1'
     scheduler.start()
     # Перезагрузчик отключён, иначе планировщик запустится дважды
-    app.run(host=os.environ.get('HOST', '127.0.0.1'), debug=debug, use_reloader=False)
+    host = os.environ.get('HOST', '127.0.0.1')
+    if debug:
+        app.run(host=host, debug=True, use_reloader=False)
+    else:
+        from waitress import serve
+        serve(app, host=host, port=5000)
