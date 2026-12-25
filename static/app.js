@@ -322,6 +322,8 @@ async function loadSettings() {
 const openSettings = guard(async () => {
     const data = await loadSettings();
     $("bot-api").value = data.bot_api || "";
+    $("danbooru-login").value = data.danbooru_login || "";
+    $("danbooru-key").value = data.danbooru_api_key || "";
     $("display-name").value = data.display_name;
     $("time-zone").value = timezone;
     $("settingsDialog").showModal();
@@ -331,7 +333,13 @@ const saveSettings = guard(async (event) => {
     event.preventDefault();
     const displayName = $("display-name").value;
     await busy(event.submitter, async () => {
-        await request("POST", "/save_settings", {botAPI: $("bot-api").value, displayName, timezone: $("time-zone").value});
+        await request("POST", "/save_settings", {
+            botAPI: $("bot-api").value,
+            danbooruLogin: $("danbooru-login").value,
+            danbooruKey: $("danbooru-key").value,
+            displayName,
+            timezone: $("time-zone").value,
+        });
         timezone = $("time-zone").value;
         $("username").textContent = displayName;
         $("settingsDialog").close();

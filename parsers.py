@@ -5,7 +5,6 @@ Pixiv и X: неофициальные адреса, которыми польз
 Они могут измениться без предупреждения.
 """
 import html
-import os
 import re
 from urllib.parse import urlparse
 
@@ -29,6 +28,8 @@ def fetch_json(url, **kwargs):
     kwargs.setdefault('headers', {}).setdefault('User-Agent', USER_AGENT)
     try:
         response = requests.get(url, timeout=20, **kwargs)
+        if response.status_code == 401:
+            raise ParseError('Неверный логин или API-ключ Danbooru, проверьте настройки')
         response.raise_for_status()
         return response.json()
     except (requests.RequestException, ValueError):
@@ -77,13 +78,10 @@ def result(artist, site, link, photos, characters=(), franchises=()):
             'photos': photos}
 
 
-def parse_danbooru(url, channel_username):
+def parse_danbooru(url, channel_username, auth):
     match = re.search(r'/posts/(\d+)', url.path)
     if not match:
         raise ParseError('Нужна ссылка вида danbooru.donmai.us/posts/123')
-    auth = None
-    if os.environ.get('DANBOORU_LOGIN') and os.environ.get('DANBOORU_API_KEY'):
-        auth = (os.environ['DANBOORU_LOGIN'], os.environ['DANBOORU_API_KEY'])
     post = fetch_json(f'https://danbooru.donmai.us/posts/{match[1]}.json', auth=auth)
 
     if FORBIDDEN_TAGS & set(post.get('tag_string', '').split()):
@@ -109,7 +107,7 @@ def parse_danbooru(url, channel_username):
     return result(artist, site, link, [download(image_url)], characters, franchises)
 
 
-def parse_pixiv(url, channel_username):
+def parse_pixiv(url, channel_username, auth):
     match = re.search(r'/artworks/(\d+)', url.path)
     if not match:
         raise ParseError('Нужна ссылка вида pixiv.net/artworks/123')
@@ -127,7 +125,7 @@ def parse_pixiv(url, channel_username):
                   [download(u, referer) for u in urls])
 
 
-def parse_x(url, channel_username):
+def parse_x(url, channel_username, auth):
     match = re.search(r'/status/(\d+)', url.path)
     if not match:
         raise ParseError('Нужна ссылка вида x.com/имя/status/123')
@@ -145,13 +143,13 @@ SITES = {'danbooru.donmai.us': parse_danbooru, 'pixiv.net': parse_pixiv,
          'x.com': parse_x, 'twitter.com': parse_x}
 
 
-def parse(link, channel_username=None):
+def parse(link, channel_username=None, danbooru_auth=None):
     url = urlparse(link.strip())
     parser = SITES.get((url.hostname or '').removeprefix('www.'))
     if url.scheme not in ('http', 'https') or not parser:
         raise ParseError('Поддерживаются только Danbooru, Pixiv и X')
     try:
-        post = parser(url, channel_username)
+        post = parser(url, channel_username, danbooru_auth)
     except (KeyError, TypeError, AttributeError):
         raise ParseError('Сайт вернул данные в незнакомом формате') from None
     blocks = ['\n'.join(post['characters']), ' '.join(post['franchises']), post['credit'], post['link']]

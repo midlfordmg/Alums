@@ -149,7 +149,7 @@ def register_page():
 @login_required
 def get_settings():
     user = get_user()
-    return jsonify({key: user[key] for key in ('display_name', 'bot_api', 'timezone')})
+    return jsonify({key: user[key] for key in ('display_name', 'bot_api', 'timezone', 'danbooru_login', 'danbooru_api_key')})
 
 
 def to_unix(year, month, day, hour, timezone):
@@ -164,6 +164,10 @@ def save_settings():
     bot_api = (data.get('botAPI') or '').strip()
     display_name = data.get('displayName')
     timezone = data.get('timezone')
+    danbooru_login = str(data.get('danbooruLogin') or '').strip()
+    danbooru_key = str(data.get('danbooruKey') or '').strip()
+    if bool(danbooru_login) != bool(danbooru_key):
+        return error("Для Danbooru заполните и логин, и API-ключ, либо оставьте оба поля пустыми")
     if not display_name or not timezone:
         return error("Укажите имя и часовой пояс")
     if bot_api and not re.fullmatch(r'\d+:[\w-]+', bot_api):
@@ -181,6 +185,8 @@ def save_settings():
             (display_name, bot_api, timezone, user_id, bot_api, bot_api, user_id)).rowcount
         if not saved:
             return error("Этот токен бота уже используется в другом аккаунте", 409)
+        conn.execute('UPDATE users SET danbooru_login = ?, danbooru_api_key = ? WHERE id = ?',
+                     (danbooru_login, danbooru_key, user_id))
         # Посты остаются на тех же часах, но уже по новому поясу
         posts = conn.execute('''
             SELECT p.id, p.year, p.month, p.day, p.hour FROM posts p
@@ -352,7 +358,11 @@ def parse_link():
         match = re.search(r't\.me/([A-Za-z]\w{3,})/?$', channel['channel_link'] or '')
         username = match[1] if match else None
     try:
-        return jsonify(parsers.parse(str(data.get('url') or ''), username))
+        user = get_user()
+        auth = None
+        if user['danbooru_login'] and user['danbooru_api_key']:
+            auth = (user['danbooru_login'], user['danbooru_api_key'])
+        return jsonify(parsers.parse(str(data.get('url') or ''), username, auth))
     except parsers.ParseError as e:
         return error(str(e))
 

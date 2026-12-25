@@ -29,6 +29,11 @@ def init_db():
             timezone TEXT DEFAULT "Europe/Moscow"
             )
         ''')
+        # Колонки, появившиеся позже: добавляются и в уже существующую базу
+        user_columns = [row['name'] for row in conn.execute('PRAGMA table_info(users)')]
+        for column in ('danbooru_login', 'danbooru_api_key'):
+            if column not in user_columns:
+                conn.execute(f'ALTER TABLE users ADD COLUMN {column} TEXT')
         conn.execute('''
         CREATE TABLE IF NOT EXISTS channels (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
