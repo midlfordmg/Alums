@@ -18,6 +18,8 @@ USER_AGENT = 'Alums/1.0 (Telegram post scheduler)'
 # Картинки скачиваются только с этих адресов
 IMAGE_HOSTS = {'cdn.donmai.us', 'danbooru.donmai.us', 'i.pximg.net', 'pbs.twimg.com'}
 FORBIDDEN_TAGS = {'loli', 'shota'}
+# Хештеги, которые называются не так, как теги на сайте
+TAG_NAMES = {'Arknights_Endfield': 'Endfield'}
 
 
 class ParseError(Exception):
@@ -63,6 +65,7 @@ def hashtag(tag, channel_username):
     name = re.sub(r'(_\([^)]*\))+$', '', tag)            # kal'tsit_(arknights) -> kal'tsit
     name = '_'.join(part[:1].upper() + part[1:] for part in name.split('_'))
     name = re.sub(r'\W', '', name).strip('_')
+    name = TAG_NAMES.get(name, name)
     if not name:
         return ''
     # #Тег@канал ищет только внутри своего канала

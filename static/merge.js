@@ -1,6 +1,6 @@
 // Дополняет подпись данными из новой ссылки, не трогая написанное вручную
 const TAGS_LINE = /^\s*#[\p{L}\p{N}_@]+(\s+#[\p{L}\p{N}_@]+)*\s*$/u;
-const CREDIT_LINE = /^(by .+ \| )?from (Danbooru|Pixiv|X)$/i;
+const CREDIT_LINE = /^(?:by (.+) \| )?from ((?:Danbooru|Pixiv|X)(?:\s*,\s*(?:Danbooru|Pixiv|X))*)$/i;
 const LINK_LINE = /^https?:\/\/\S+$/;
 
 // Разные написания ссылки на одну и ту же работу дают один ключ
@@ -14,8 +14,26 @@ function linkKey(link) {
 
 const hasLink = (text, link) => text.split(/\s+/).some(word => linkKey(word) === linkKey(link));
 
+// Значения из списков «через запятую», без повторов (регистр не важен)
+function unique(lists) {
+    const found = new Map();
+    for (const name of lists.flatMap(list => (list || "").split(",")).map(n => n.trim()).filter(Boolean)) {
+        if (!found.has(name.toLowerCase())) found.set(name.toLowerCase(), name);
+    }
+    return [...found.values()];
+}
+
+// Несколько строк «by … | from …» превращаются в одну
+function joinCredits(lines) {
+    const parts = lines.map(line => line.trim().match(CREDIT_LINE));
+    const artists = unique(parts.map(p => p[1]));
+    const sites = unique(parts.map(p => p[2]));
+    return (artists.length ? `by ${artists.join(", ")} | ` : "") + `from ${sites.join(", ")}`;
+}
+
 function mergeCaption(text, post) {
     if (!text.trim()) return post.text;
+    text = text.replace(/#Arknights_Endfield(?![\p{L}\p{N}_])/giu, "#Endfield"); // в постах, собранных раньше
     const blocks = text.trim().split(/\n\s*\n/).map(b => b.split("\n"));
     const tags = new Set((text.match(/#[\p{L}\p{N}_]+/gu) || []).map(t => t.toLowerCase()));
     const isNew = (tag) => !tags.has(tag.split("@")[0].toLowerCase());
@@ -46,17 +64,25 @@ function mergeCaption(text, post) {
         else blocks.splice(firstCredit(), 0, [franchises.join(" ")]);
     }
 
-    // Строка об авторе и ссылка добавляются рядом с уже имеющимися
-    const addLine = (line, pattern, before) => {
-        const block = blocks.findLast(b => b.some(l => pattern.test(l.trim())));
-        if (block) block.splice(block.findLastIndex(l => pattern.test(l.trim())) + 1, 0, line);
-        else blocks.splice(before(), 0, [line]);
-    };
-    const lines = blocks.flat().map(l => l.trim().toLowerCase());
-    if (!lines.includes(post.credit.toLowerCase())) {
-        addLine(post.credit, CREDIT_LINE, firstCredit);
+    // Автор и сайт собираются в одну строку на месте первой из имеющихся
+    const isCredit = (line) => CREDIT_LINE.test(line.trim());
+    const credit = joinCredits([...blocks.flat().filter(isCredit), post.credit]);
+    let target = blocks.findIndex(b => b.some(isCredit));
+    if (target >= 0) {
+        const line = blocks[target].findIndex(isCredit);
+        blocks.forEach((b, i) => { blocks[i] = b.filter(l => !isCredit(l)); });
+        blocks[target].splice(line, 0, credit);
+    } else {
+        blocks.splice(firstCredit(), 0, [credit]);
     }
-    if (!hasLink(text, post.link)) addLine(post.link, LINK_LINE, () => blocks.length);
 
-    return blocks.map(b => b.join("\n")).join("\n\n");
+    // Новая ссылка добавляется под уже имеющимися
+    if (!hasLink(text, post.link)) {
+        const isLink = (line) => LINK_LINE.test(line.trim());
+        const block = blocks.findLast(b => b.some(isLink));
+        if (block) block.splice(block.findLastIndex(isLink) + 1, 0, post.link);
+        else blocks.push([post.link]);
+    }
+
+    return blocks.filter(b => b.length).map(b => b.join("\n")).join("\n\n");
 }
